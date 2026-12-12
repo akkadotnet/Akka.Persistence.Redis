@@ -24,6 +24,9 @@ namespace Akka.Persistence.Redis.Journal
     {
         protected static readonly RedisPersistence Extension = RedisPersistence.Get(Context.System);
 
+        // The journal protocol uses one null result per successful AtomicWrite.
+        private static readonly IImmutableList<Exception> SingleWriteSuccess = ImmutableList<Exception>.Empty.Add(null!);
+
         private readonly RedisSettings _settings;
         private readonly JournalHelper _journalHelper;
         private readonly IConnectionMultiplexer _connection;
@@ -110,43 +113,59 @@ namespace Akka.Persistence.Redis.Journal
             // Redis driver does not support cancellation token
             cancellationToken.ThrowIfCancellationRequested();
 
-            var writeTasks = messages.Select(WriteBatchAsync).ToArray();
-
-            // Just return immediately if there are no message to persist
-            if (writeTasks.Length == 0)
-                return ImmutableList<Exception>.Empty;
-
-            var result = await Task<IImmutableList<Exception>>
-                .Factory
-                .ContinueWhenAll(
-                    writeTasks,
-                    tasks => tasks.Select(t => t.IsFaulted ? TryUnwrapException(t.Exception) : null)
-                        .ToImmutableList(), cancellationToken);
-
-            return result;
-        }
-
-#pragma warning disable CS4014 // Because this call is not awaited, execution of the current method continues before the call is completed
-        private async Task WriteBatchAsync(AtomicWrite aw)
-        {
-            var eventList = new List<SortedSetEntry>();
-            var payloads = aw.Payload.AsInstanceOf<IImmutableList<IPersistentRepresentation>>();
-            foreach (var payload in payloads)
+            // Enumerating messages applies event adapters. Start each write in order, before awaiting any of them.
+            Task? first = null;
+            List<Task>? writes = null;
+            foreach (var message in messages)
             {
-                var bytes = _journalHelper.PersistentToBytes(payload.WithTimestamp(DateTime.UtcNow.Ticks));
-
-                // save the payload
-                eventList.Add(new SortedSetEntry(bytes, payload.SequenceNr));
+                if (first is null)
+                    first = WriteBatchAsync(message);
+                else
+                    (writes ??= new List<Task> { first }).Add(WriteBatchAsync(message));
             }
 
+            if (first is null)
+                return ImmutableList<Exception>.Empty;
+
+            if (writes is null)
+            {
+                return await first.ContinueWith(static task => task.IsFaulted
+                    ? ImmutableList.Create(TryUnwrapException(task.Exception!))
+                    : SingleWriteSuccess, cancellationToken);
+            }
+
+            return await Task<IImmutableList<Exception>>.Factory.ContinueWhenAll(
+                writes.ToArray(),
+                static tasks => tasks.Select(t => t.IsFaulted ? TryUnwrapException(t.Exception!) : null!)
+                    .ToImmutableList(), cancellationToken);
+        }
+
+        private async Task WriteBatchAsync(AtomicWrite aw)
+        {
+            var payloads = aw.Payload.AsInstanceOf<IImmutableList<IPersistentRepresentation>>();
+            var key = _journalHelper.GetJournalKey(aw.PersistenceId, IsClustered);
             var transaction = Database.CreateTransaction();
-            transaction.SortedSetAddAsync(
-                _journalHelper.GetJournalKey(aw.PersistenceId, IsClustered),
-                eventList.ToArray(),
-                flags: CommandFlags.DemandMaster);
+            if (payloads.Count == 1)
+            {
+                var payload = payloads[0];
+                var bytes = _journalHelper.PersistentToBytes(payload.WithTimestamp(DateTime.UtcNow.Ticks));
+                _ = transaction.SortedSetAddAsync(key, bytes, payload.SequenceNr, CommandFlags.DemandMaster);
+            }
+            else
+            {
+                var entries = new SortedSetEntry[payloads.Count];
+                var index = 0;
+                foreach (var payload in payloads)
+                {
+                    var bytes = _journalHelper.PersistentToBytes(payload.WithTimestamp(DateTime.UtcNow.Ticks));
+                    entries[index++] = new SortedSetEntry(bytes, payload.SequenceNr);
+                }
+
+                _ = transaction.SortedSetAddAsync(key, entries, CommandFlags.DemandMaster);
+            }
 
             // set highest sequence number key
-            transaction.StringSetAsync(
+            _ = transaction.StringSetAsync(
                 _journalHelper.GetHighestSequenceNrKey(aw.PersistenceId, IsClustered),
                 aw.HighestSequenceNr,
                 flags: CommandFlags.DemandMaster);
@@ -166,6 +185,5 @@ namespace Akka.Persistence.Redis.Journal
                 throw new Exception(
                     $"{nameof(WriteMessagesAsync)}: failed to write {nameof(IPersistentRepresentation)} to redis");
         }
-#pragma warning restore CS4014 // Because this call is not awaited, execution of the current method continues before the call is completed
     }
 }
