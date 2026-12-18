@@ -1,8 +1,8 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <AkkaVersion>1.6.0-beta3</AkkaVersion>
-    <AkkaHostingVersion>1.6.0-beta3</AkkaHostingVersion>
+    <AkkaVersion>1.6.0-beta10</AkkaVersion>
+    <AkkaHostingVersion>1.6.0-beta10</AkkaHostingVersion>
   </PropertyGroup>
   <!-- Library dependencies -->
   <ItemGroup>
@@ -36,7 +36,7 @@
   </ItemGroup>
   <!--Custom Serialization Examples-->
   <ItemGroup>
-    <PackageVersion Include="MessagePack" Version="2.5.187" />
+    <PackageVersion Include="MessagePack" Version="4.1.1" />
   </ItemGroup>
   <!-- SourceLink support for all Akka.NET projects -->
   <ItemGroup>

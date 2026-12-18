@@ -10,7 +10,6 @@ using Akka.Persistence;
 using Akka.Serialization;
 using Akka.Util;
 using MessagePack;
-using MessagePack.Resolvers;
 
 namespace CustomSerialization.MsgPack.Serialization
 {
@@ -48,10 +47,10 @@ namespace CustomSerialization.MsgPack.Serialization
 
         #endregion
 
-        static MsgPackSerializer()
-        {
-            CompositeResolver.Create(new[] {ActorPathResolver.Instance});
-        }
+        private static readonly MessagePackSerializerOptions Options = new(
+            MessagePackFormatterFactory.Combine(
+                new ActorPathFormatterFactory(),
+                MessagePackFormatterFactory.Default));
 
         public MsgPackSerializer(ExtendedActorSystem system) : base(system)
         {
@@ -62,7 +61,7 @@ namespace CustomSerialization.MsgPack.Serialization
             if (obj is IPersistentRepresentation repr)
                 return PersistenceMessageSerializer(repr);
 
-            return MessagePackSerializer.Serialize(obj.GetType(), obj);
+            return MessagePackSerializer.Serialize(obj.GetType(), obj, Options);
         }
 
         public override object FromBinary(byte[] bytes, Type type)
@@ -70,7 +69,7 @@ namespace CustomSerialization.MsgPack.Serialization
             if (typeof(IPersistentRepresentation).IsAssignableFrom(type))
                 return PersistenceMessageDeserializer(bytes);
 
-            return MessagePackSerializer.Deserialize(type, bytes);
+            return MessagePackSerializer.Deserialize(type, bytes, Options);
         }
 
         public override int Identifier => 30;
@@ -105,12 +104,12 @@ namespace CustomSerialization.MsgPack.Serialization
                 payloadManifest,
                 serializer.ToBinary(obj.Payload));
 
-            return MessagePackSerializer.Serialize(persistenceMessage);
+            return MessagePackSerializer.Serialize(persistenceMessage, Options);
         }
 
         private IPersistentRepresentation PersistenceMessageDeserializer(byte[] bytes)
         {
-            var persistenceMessage = MessagePackSerializer.Deserialize<PersistenceMessage>(bytes);
+            var persistenceMessage = MessagePackSerializer.Deserialize<PersistenceMessage>(bytes, Options);
 
             var payload = system.Serialization.Deserialize(
                 persistenceMessage.Payload,

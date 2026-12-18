@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Akka.Actor;
 using Akka.Configuration;
 using Akka.Persistence.Serialization.Proto.Msg;
+using Akka.Serialization;
 using Akka.Serialization.V2;
 using Akka.TestKit;
 using Akka.TestKit.Xunit;
@@ -34,7 +35,7 @@ namespace Akka.Persistence.Redis.Tests.Serialization
     {
         public const int SerializerIdValue = 190884;
 
-        public static partial SerializerRegistration CreateRegistration();
+        public static partial SerializerDetails CreateSerializerDetails(ExtendedActorSystem system);
     }
 
     /// <summary>
