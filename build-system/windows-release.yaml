@@ -20,6 +20,8 @@ variables:
   # a tag with a suffix (1.6.0-beta2, 1.6.0-rc1) is a pre-release, so it never becomes the repo's "Latest" release
   - name: isPreRelease
     value: $[contains(variables['Build.SourceBranchName'], '-')]
+  - name: makeLatest
+    value: $[iif(contains(variables['Build.SourceBranchName'], '-'), 'false', 'true')]
 
 jobs:
   - job: Release
@@ -51,12 +53,16 @@ jobs:
           }
         displayName: 'Extract latest release notes'
 
-      - task: GitHubRelease@0
+      - task: GitHubRelease@1
         displayName: 'GitHub release (create)'
         inputs:
           gitHubConnection: $(githubConnectionName)
           repositoryName: $(githubRepositoryName)
+          tagSource: userSpecifiedTag
+          tag: '$(Build.SourceBranchName)'
           title: '$(projectName) v$(Build.SourceBranchName)'
-          releaseNotesFile: 'RELEASE_NOTES_LATEST.md'
+          releaseNotesSource: filePath
+          releaseNotesFilePath: '$(System.DefaultWorkingDirectory)/RELEASE_NOTES_LATEST.md'
           isPreRelease: $(isPreRelease)
+          makeLatest: $(makeLatest)
           assets: '$(Build.ArtifactStagingDirectory)/nuget/*.nupkg'
