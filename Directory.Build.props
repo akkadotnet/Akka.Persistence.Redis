@@ -2,7 +2,7 @@
   <PropertyGroup>
     <Copyright>Copyright © 2013-2023 Akka.NET Project</Copyright>
     <Authors>Akka.NET</Authors>
-    <VersionPrefix>1.6.0-beta10</VersionPrefix>
+    <VersionPrefix>1.6.0-rc.1</VersionPrefix>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>Akka.NET Persistence journal and snapshot store backed by Redis.</Description>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
@@ -31,11 +31,17 @@
     <PackageIcon>icon.png</PackageIcon>
     <PackageProjectUrl>https://github.com/akkadotnet/Akka.Persistence.Redis</PackageProjectUrl>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PackageReleaseNotes>Built against Akka.NET 1.6.0-beta10.
+    <PackageReleaseNotes>Built against [Akka.NET 1.6.0-rc.1](https://github.com/akkadotnet/akka.net/releases/tag/1.6.0-rc.1) and `Akka.Persistence.Hosting` 1.6.0-rc.1. This release includes the changes from the unpublished `1.6.0-beta10` tag. The previous published preview was `1.6.0-beta3`.
 
-**Dependencies**
+**Upgrading from 1.5.68 or an earlier 1.6 preview**
 
-* Upgraded to Akka.NET 1.6.0-beta10 and Akka.Persistence.Hosting 1.6.0-beta10. Akka.NET 1.6.0-beta10 changes the default `Ask` timeout from infinite to 5 seconds and moves Serialization V2 to MessagePack 4.1.1. See [Akka.NET v1.6 breaking changes](https://github.com/akkadotnet/akka.net/blob/dev/BREAKING_CHANGES_V1.6.md).
-* NuGet sorts 1.6.0-beta10 below 1.6.0-beta2 through 1.6.0-beta9. Reference this version explicitly: an update to "latest" does not offer it.</PackageReleaseNotes>
+* Both packages target .NET 10. Stay on the 1.5.x line for older runtimes.
+* Akka.NET now requires a serializer binding by default for persisted events and snapshots that use Akka serialization. Register bindings for application types or set `akka.actor.serialization-settings.allow-unregistered-types = true` to retain the Newtonsoft.Json fallback. [Akka.NET #9311](https://github.com/akkadotnet/akka.net/pull/9311)
+* The default Akka.NET `Ask` timeout is now five seconds. Pass an explicit timeout for requests that need longer or set `akka.actor.ask-timeout = infinite` to restore the previous default. [Akka.NET #9273](https://github.com/akkadotnet/akka.net/pull/9273)
+* Akka.NET Serialization V2 now uses MessagePack 4.1.1. Update any pinned MessagePack version and rebuild custom formatters against the new version. [Akka.NET #9228](https://github.com/akkadotnet/akka.net/pull/9228)
+* The custom MessagePack serialization example now uses MessagePack 4.1.1 formatter factories for actor paths. [#496](https://github.com/akkadotnet/Akka.Persistence.Redis/pull/496)
+* The Akka.NET beta3 fix for snapshots written with a source-generated serializer is included. Affected snapshots written by beta2 still contain the incorrect manifest after an upgrade. [Akka.NET #8784](https://github.com/akkadotnet/akka.net/issues/8784)
+
+See the [Akka.NET v1.6 upgrade guide](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.1/GETTING_STARTED_V1.6.md) and [breaking changes](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.1/BREAKING_CHANGES_V1.6.md).</PackageReleaseNotes>
   </PropertyGroup>
 </Project>
