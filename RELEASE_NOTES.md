@@ -1,3 +1,9 @@
+#### 1.6.0-rc.1 December 27th 2026 ####
+
+Built against [Akka.NET 1.6.0-rc.1](https://github.com/akkadotnet/akka.net/releases/tag/1.6.0-rc.1), including the Akka.Persistence.Hosting packages.
+
+Akka.NET now requires an explicit serializer binding for persisted event and snapshot types by default when they use Akka serialization. Register bindings for those types or set `akka.actor.serialization-settings.allow-unregistered-types = true` to retain the Newtonsoft.Json fallback. See the [Akka.NET v1.6 upgrade guide](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.1/GETTING_STARTED_V1.6.md).
+
 #### 1.6.0-beta10 December 17th 2026 ####
 
 Built against Akka.NET 1.6.0-beta10.
