@@ -59,6 +59,10 @@ jobs:
         displayName: 'Run tests'
         # No continueOnError: any failing project bubbles a non-zero exit code from the loop and fails the job.
 
+      - script: dotnet test -c Release -p:AkkaDynamicTypeLoading=false --filter "FullyQualifiedName~.Tests.Hosting." --logger:trx --results-directory TestResults src/Akka.Persistence.Redis.Tests/Akka.Persistence.Redis.Tests.csproj
+        displayName: 'Run Hosting tests with dynamic type loading off'
+        condition: succeededOrFailed()
+
       - task: PublishTestResults@2
         condition: always()  # publish .trx results even when the test step failed
         inputs:

@@ -38,6 +38,11 @@
     <PackageReference Include="Akka.Streams.TestKit" />
   </ItemGroup>
 
+  <!-- Run the Hosting specs with dynamic type loading off: dotnet test -p:AkkaDynamicTypeLoading=false -->
+  <ItemGroup Condition="'$(AkkaDynamicTypeLoading)' == 'false'">
+    <RuntimeHostConfigurationOption Include="Akka.DynamicTypeLoading" Value="false" />
+  </ItemGroup>
+
   <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
     <DefineConstants>$(DefineConstants);RELEASE</DefineConstants>
   </PropertyGroup>

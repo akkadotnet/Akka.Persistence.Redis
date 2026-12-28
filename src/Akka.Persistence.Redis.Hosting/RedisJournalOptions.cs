@@ -2,11 +2,13 @@ using System.Text;
 using Akka.Configuration;
 using Akka.Hosting;
 using Akka.Persistence.Hosting;
+using Akka.Persistence.Redis.Journal;
+using Akka.Persistence.Redis.Query;
 
 #nullable enable
 namespace Akka.Persistence.Redis.Hosting;
 
-public class RedisJournalOptions : JournalOptions
+public class RedisJournalOptions : JournalOptions<RedisJournal, RedisReadJournalProvider>
 {
     private static readonly Config Default = RedisPersistence.DefaultConfig().GetConfig(RedisPersistence.JournalConfigPath);
 
@@ -41,6 +43,9 @@ public class RedisJournalOptions : JournalOptions
 
     public override string Identifier { get; set; }
     protected override Config InternalDefaultConfig { get; } = Default;
+
+    // The read journal keeps this path whatever Identifier is, see RedisPersistence.DefaultConfig()
+    protected override string ReadJournalPluginId => RedisReadJournal.Identifier;
 
     protected override StringBuilder Build(StringBuilder sb)
     {

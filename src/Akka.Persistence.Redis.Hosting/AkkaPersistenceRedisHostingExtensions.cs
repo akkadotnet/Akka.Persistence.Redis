@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Threading.Tasks;
 using Akka.Actor;
 using Akka.Hosting;
 using Akka.Persistence.Hosting;
 using Akka.Persistence.Redis;
+using Akka.Persistence.Redis.Serialization;
+using Akka.Serialization;
 using StackExchange.Redis;
 
 #nullable enable
@@ -140,6 +143,12 @@ public static class AkkaPersistenceRedisHostingExtensions
                 "on the options object, or register a RedisConnectionMultiplexerSetup entry for " +
                 "that plugin id before calling this overload.");
 
+        // RedisPersistence.DefaultConfig() names the snapshot serializer by type, which can't be loaded with
+        // dynamic type loading off. Only registered then: a serializer registered in code overrides HOCON.
+        if (snapshotOptions is not null &&
+            AppContext.TryGetSwitch("Akka.DynamicTypeLoading", out var dynamicTypeLoading) && !dynamicTypeLoading)
+            builder.WithCustomSerializer(CreateSnapshotSerializer);
+
         if (snapshotOptions is null)
             return builder
                 .WithJournal(journalOptions!, journalBuilder)
@@ -154,6 +163,10 @@ public static class AkkaPersistenceRedisHostingExtensions
             .WithJournalAndSnapshot(journalOptions, snapshotOptions, journalBuilder, snapshotBuilder)
             .AddHocon(RedisPersistence.DefaultConfig(), HoconAddMode.Append);
     }
+
+    private static SerializerDetails CreateSnapshotSerializer(ExtendedActorSystem system)
+        => SerializerDetails.Create("persistence-snapshot", new PersistentSnapshotSerializer(system),
+            ImmutableHashSet.Create(typeof(SelectedSnapshot)));
 
     private static (RedisJournalOptions Journal, RedisSnapshotOptions Snapshot) BuildOptions(
         string connectionString,
