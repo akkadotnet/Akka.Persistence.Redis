@@ -143,10 +143,10 @@ public static class AkkaPersistenceRedisHostingExtensions
                 "on the options object, or register a RedisConnectionMultiplexerSetup entry for " +
                 "that plugin id before calling this overload.");
 
-        // RedisPersistence.DefaultConfig() names the snapshot serializer by type, which can't be loaded with
-        // dynamic type loading off. Only registered then: a serializer registered in code overrides HOCON.
-        if (snapshotOptions is not null &&
-            AppContext.TryGetSwitch("Akka.DynamicTypeLoading", out var dynamicTypeLoading) && !dynamicTypeLoading)
+        // RedisPersistence.DefaultConfig() is added below for a journal on its own too. It names the snapshot
+        // serializer by type, which can't be loaded with dynamic type loading off. Only registered then: a
+        // serializer registered in code overrides HOCON.
+        if (AppContext.TryGetSwitch("Akka.DynamicTypeLoading", out var dynamicTypeLoading) && !dynamicTypeLoading)
             builder.WithCustomSerializer(CreateSnapshotSerializer);
 
         if (snapshotOptions is null)

@@ -8,6 +8,7 @@ using System;
 using System.Threading.Tasks;
 using Akka.Actor;
 using Akka.Hosting;
+using Akka.Persistence.Hosting;
 using Akka.Persistence.Query;
 using Akka.Persistence.Redis.Hosting;
 using Akka.Persistence.Redis.Query;
@@ -63,7 +64,7 @@ public class HostingPersistenceSpec : Akka.Hosting.TestKit.TestKit
         events.Should().ContainSingle();
     }
 
-    private sealed class PayloadActor : ReceivePersistentActor
+    internal sealed class PayloadActor : ReceivePersistentActor
     {
         public PayloadActor(string persistenceId, IActorRef probe)
         {
@@ -74,5 +75,42 @@ public class HostingPersistenceSpec : Akka.Hosting.TestKit.TestKit
         }
 
         public override string PersistenceId { get; }
+    }
+}
+
+/// <summary>
+/// A journal without a snapshot store still gets the plugin's default HOCON, which names the snapshot serializer.
+/// The read journal keeps its path when the journal has a custom identifier.
+/// </summary>
+[Collection("RedisSpec")]
+public class JournalOnlyHostingPersistenceSpec : Akka.Hosting.TestKit.TestKit
+{
+    private readonly RedisFixture _fixture;
+
+    public JournalOnlyHostingPersistenceSpec(ITestOutputHelper output, RedisFixture fixture)
+        : base(nameof(JournalOnlyHostingPersistenceSpec), output: output)
+    {
+        _fixture = fixture;
+    }
+
+    protected override void ConfigureAkka(AkkaConfigurationBuilder builder, IServiceProvider provider)
+    {
+        builder.WithRedisPersistence(_fixture.ConnectionString, PersistenceMode.Journal, pluginIdentifier: "custom");
+    }
+
+    [Fact]
+    public async Task Journal_and_read_journal_should_work_without_a_snapshot_store()
+    {
+        var persistenceId = "journal-only-" + Guid.NewGuid().ToString("N");
+        var writer = Sys.ActorOf(Props.Create(() => new HostingPersistenceSpec.PayloadActor(persistenceId, TestActor)));
+        writer.Tell(new byte[] { 1, 2, 3 });
+
+        await AwaitAssertAsync(async () =>
+        {
+            var events = await Sys.ReadJournalFor<RedisReadJournal>(RedisReadJournal.Identifier)
+                .CurrentEventsByPersistenceId(persistenceId, 0L, long.MaxValue)
+                .RunWith(Sink.Seq<EventEnvelope>(), Sys.Materializer());
+            events.Should().ContainSingle();
+        }, TimeSpan.FromSeconds(10));
     }
 }
