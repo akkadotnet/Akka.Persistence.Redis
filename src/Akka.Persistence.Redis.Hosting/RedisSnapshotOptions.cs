@@ -2,11 +2,12 @@ using System.Text;
 using Akka.Configuration;
 using Akka.Hosting;
 using Akka.Persistence.Hosting;
+using Akka.Persistence.Redis.Snapshot;
 
 #nullable enable
 namespace Akka.Persistence.Redis.Hosting;
 
-public class RedisSnapshotOptions : SnapshotOptions
+public class RedisSnapshotOptions : SnapshotOptions<RedisSnapshotStore>
 {
     private static readonly Config Default = RedisPersistence.DefaultConfig()
         .GetConfig(RedisPersistence.SnapshotConfigPath);
